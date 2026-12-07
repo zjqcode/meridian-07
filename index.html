@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="zh-CN" data-style="cobalt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KINETIX // 09 — VISUAL FIRST · 未来科技三维交互实验站</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700;900&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Top 2px Scroll Laser Progress Bar -->
+    <div id="scroll-progress-bar" aria-hidden="true"></div>
+
+    <!-- Optional Optical Scanline Overlay -->
+    <div id="fx-scanlines" aria-hidden="true"></div>
+
+    <!-- Art-Style Shift Wipe Sweep -->
+    <div id="style-wipe" aria-hidden="true"></div>
+
+    <!-- Optical Shutter Flash, Overdrive Flare & Fullscreen Exit HUD -->
+    <div id="shutter-flash" aria-hidden="true"></div>
+    <div id="overdrive-flash" aria-hidden="true"></div>
+    <div id="fs-exit-pill" aria-hidden="true">
+      <span class="mono-tag" id="fs-exit-label">EXPLORATION // 3D STAGE</span>
+      <button class="cyber-btn cyber-btn-green" id="btn-fs-snap" type="button">[SNAP]</button>
+      <button class="cyber-btn" id="btn-fs-exit" type="button">[ESC // 退出全屏 ×]</button>
+    </div>
+
+    <!-- Top-Right Auto-Dismissing Holographic Discovery Toast -->
+    <div id="hud-toast" role="status" aria-live="polite"></div>
+
+    <!-- Command Palette Terminal Overlay (Ctrl+K / /) -->
+    <div id="cmd-modal" class="modal-backdrop" aria-hidden="true" data-lenis-prevent>
+      <div class="cmd-card">
+        <div class="cmd-head">
+          <span class="mono-tag">KINETIX // 09 DIRECTIVE TERMINAL</span>
+          <button class="cyber-btn" id="btn-close-cmd" type="button">[ESC]</button>
+        </div>
+        <div class="cmd-input-wrap">
+          <span class="cmd-prompt">&gt;_</span>
+          <input id="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="输入指令或搜索模块 (如 OVERDRIVE / BLACK HOLE / NEBULA / SNAP)..." />
+        </div>
+        <div class="cmd-list" id="cmd-list"></div>
+        <div class="cmd-foot" id="cmd-status">DIRECTIVES ONLINE</div>
+      </div>
+    </div>
+
+    <!-- Cyber Synth & Live Mission Telemetry Drawer -->
+    <aside id="sys-deck" aria-hidden="true" data-lenis-prevent>
+      <div class="drawer-head">
+        <span class="mono-tag">TELEMETRY &amp; SYNTH // 09</span>
+        <button class="cyber-btn" id="btn-close-deck" type="button">[CLOSE ×]</button>
+      </div>
+
+      <div class="deck-section">
+        <div class="deck-sec-head">
+          <span class="mono-tag">LIVE AUDIO CARRIER SPECTRUM</span>
+          <span class="mono-tag" id="deck-fps">60 FPS</span>
+        </div>
+        <canvas id="deck-spectrum-canvas" width="380" height="86"></canvas>
+        <div class="synth-pads">
+          <button class="synth-pad-btn" data-synth-pad="0" type="button">01 SUB<br /><span>GRAVITY</span></button>
+          <button class="synth-pad-btn" data-synth-pad="1" type="button">02 WARP<br /><span>CHIME</span></button>
+          <button class="synth-pad-btn" data-synth-pad="2" type="button">03 QUASAR<br /><span>LASER</span></button>
+          <button class="synth-pad-btn" data-synth-pad="3" type="button">04 GLASS<br /><span>HARP</span></button>
+          <button class="synth-pad-btn" data-synth-pad="4" type="button">05 OPTIC<br /><span>SONAR</span></button>
+        </div>
+      </div>
+
+      <div class="deck-telemetry-grid">
+        <div><span>SECTOR</span><strong id="deck-sector">01 HERO</strong></div>
+        <div><span>SCROLL</span><strong id="deck-scroll">0%</strong></div>
+        <div><span>POINTER</span><strong id="deck-cursor">STANDBY</strong></div>
+      </div>
+
+      <div class="deck-section">
+        <div class="deck-sec-head">
+          <span class="mono-tag" id="deck-progress-label">DISCOVERY PROGRESS // 0 / 6</span>
+        </div>
+        <div class="deck-progress-track">
+          <div class="deck-progress-fill" id="deck-progress-fill"></div>
+        </div>
+        <div class="mission-list" id="mission-list"></div>
+      </div>
+
+      <button class="cyber-btn cyber-btn-green deck-overdrive-btn" id="btn-hyper-overdrive" type="button">
+        [⚡ LAUNCH HYPER-OVERDRIVE // 全站超频联动]
+      </button>
+    </aside>
+
+    <!-- Bottom-Right Holographic Snapshot Preview Card -->
+    <aside id="snap-card" aria-hidden="true">
+      <div class="snap-card-head">
+        <span class="mono-tag">OPTICAL CAPTURE // PNG</span>
+        <button class="cyber-btn" id="btn-snap-close" type="button">[×]</button>
+      </div>
+      <img id="snap-preview-img" alt="Captured 3D WebGL Frame" />
+      <div class="snap-card-foot">
+        <span id="snap-preview-meta">GARGANTUA</span>
+        <a class="cyber-btn cyber-btn-green" id="btn-snap-download" download="kinetix-09-capture.png">[SAVE PNG ↓]</a>
+      </div>
+    </aside>
+
+    <!-- ================================================================
+         CINEMATIC 3D-SYNCHRONIZED OPENING INTRO OVERLAY
+         ================================================================ -->
+    <div id="intro-overlay" aria-live="polite">
+      <div class="intro-backdrop" id="intro-backdrop"></div>
+
+      <div class="intro-hud-layer">
+        <!-- 4 Contracting Viewfinder Corner Brackets -->
+        <span class="vf-bracket tl"></span>
+        <span class="vf-bracket tr"></span>
+        <span class="vf-bracket bl"></span>
+        <span class="vf-bracket br"></span>
+
+        <div class="intro-top-bar">
+          <span class="mono-tag">KINETIX // 09 DYSON WARP ENGINE</span>
+          <button class="intro-skip-btn" id="btn-skip-intro" type="button">[SKIP INTRO]</button>
+        </div>
+
+        <div class="intro-center">
+          <svg class="intro-reticle-svg" viewBox="0 0 260 260" width="280" height="280" aria-hidden="true">
+            <circle class="reticle-r1" cx="130" cy="130" r="118" stroke-dasharray="14 8" />
+            <circle class="reticle-r2" cx="130" cy="130" r="96" stroke-dasharray="48 18" />
+            <circle class="reticle-r3" cx="130" cy="130" r="72" stroke-dasharray="6 10" />
+            <line x1="130" y1="0" x2="130" y2="28" />
+            <line x1="130" y1="232" x2="130" y2="260" />
+            <line x1="0" y1="130" x2="28" y2="130" />
+            <line x1="232" y1="130" x2="260" y2="130" />
+          </svg>
+        </div>
+
+        <div class="intro-telemetry-dock">
+          <div class="intro-status" id="intro-status">01 // IGNITING DYSON CORE</div>
+          <div class="intro-counter" id="intro-counter">00.0</div>
+          <div class="intro-bar-track">
+            <div class="intro-bar-fill" id="intro-bar-fill"></div>
+          </div>
+          <div class="intro-bottom-bar">
+            <span class="mono-tag">18-GATE STARGATE TUNNEL // HDR BLOOM</span>
+            <span class="mono-tag">REALTIME 3D WARP SEQUENCE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PERSISTENT GLOBAL HEADER (WITH 4-STYLE LIVE SWITCHER)
+         ================================================================ -->
+    <header id="site-header">
+      <a class="brand-crest" id="brand-top" href="#sec-hero" aria-label="返回顶部">
+        <svg viewBox="0 0 56 56" width="42" height="42">
+          <circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <polygon class="crest-tri" points="28,9 46,41 10,41" fill="none" stroke="currentColor" stroke-width="1.75" />
+          <line x1="28" y1="9" x2="28" y2="41" stroke="currentColor" stroke-width="1.2" />
+          <circle class="crest-dot" cx="28" cy="28" r="3.2" fill="currentColor" />
+        </svg>
+        <span class="brand-code">K // 09</span>
+      </a>
+
+      <div class="header-actions">
+        <!-- Minimal 4-Dot Chromatic Switcher -->
+        <div class="style-switcher" role="group" aria-label="切换画风">
+          <button class="style-pill is-active" data-style-pick="cobalt" type="button" title="01 COBALT // 深海钴蓝">
+            <i class="swatch" style="background:#2B8CFF"></i>
+          </button>
+          <button class="style-pill" data-style-pick="eclipse" type="button" title="02 ECLIPSE // 日蚀烈焰">
+            <i class="swatch" style="background:#FF5B2E"></i>
+          </button>
+          <button class="style-pill" data-style-pick="acid" type="button" title="03 ACID // 赛博电绿">
+            <i class="swatch" style="background:#1EFF36"></i>
+          </button>
+          <button class="style-pill" data-style-pick="nebula" type="button" title="04 NEBULA // 量子霓虹紫">
+            <i class="swatch" style="background:#C84BFF"></i>
+          </button>
+        </div>
+
+        <button class="cyber-btn cmd-trigger-btn" id="btn-cmd-palette" type="button" title="指令终端 [Ctrl+K]">⌘K</button>
+
+        <button class="circle-icon-btn" id="btn-audio" type="button" title="声音开关 [M]" aria-label="声音开关">
+          <span class="eq-bars" id="audio-eq"><i></i><i></i><i></i><i></i></span>
+        </button>
+
+        <button class="circle-menu-btn" id="btn-menu" type="button" aria-label="打开全屏导航">
+          <span class="menu-lines"><i></i><i></i></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left-Edge Vertical Section Pip Rail -->
+    <aside id="side-rail" aria-label="章节快捷索引">
+      <a class="rail-pip is-active" href="#sec-hero" data-rail="0" title="01 HERO"><span>01</span></a>
+      <a class="rail-pip" href="#sec-visual" data-rail="1" title="02 VISUAL FIRST"><span>02</span></a>
+      <a class="rail-pip" href="#sec-lab" data-rail="2" title="03 3D LAB"><span>03</span></a>
+      <a class="rail-pip" href="#sec-works" data-rail="3" title="04 WORKS"><span>04</span></a>
+      <a class="rail-pip" href="#sec-gallery" data-rail="4" title="05 3D GALLERY"><span>05</span></a>
+      <a class="rail-pip" href="#sec-footer" data-rail="5" title="06 LAUNCH"><span>06</span></a>
+    </aside>
+
+    <!-- ================================================================
+         ANIMATED SPLIT-PORTAL FULLSCREEN NAVIGATION OVERLAY
+         ================================================================ -->
+    <nav id="menu-overlay" aria-hidden="true" data-lenis-prevent>
+      <div class="menu-curtains" aria-hidden="true">
+        <span class="menu-curtain-col"></span>
+        <span class="menu-curtain-col"></span>
+        <span class="menu-curtain-col"></span>
+        <span class="menu-curtain-col"></span>
+      </div>
+
+      <div class="menu-inner">
+        <div class="menu-meta">
+          <span class="mono-tag">SECTOR DIRECTORY // HOLOGRAPHIC PORTAL MATRIX</span>
+          <button class="cyber-btn" id="btn-menu-close" type="button">[ESC // CLOSE MENU ×]</button>
+        </div>
+
+        <div class="menu-grid">
+          <ul class="menu-links">
+            <li class="menu-link-row is-active">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-hero" class="menu-link" data-nav>
+                    <span class="m-num">01</span>
+                    <span class="m-txt">HERO // 未来视界</span>
+                    <span class="m-tag">BLACK HOLE + LEVIATHAN</span>
+                  </a>
+                  <button class="cyber-btn menu-fs-btn" data-menu-fs="hero" type="button" title="直接全屏探索">⛶</button>
+                </div>
+              </div>
+            </li>
+            <li class="menu-link-row">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-visual" class="menu-link" data-nav>
+                    <span class="m-num">02</span>
+                    <span class="m-txt">VISUAL FIRST // 视觉至上</span>
+                    <span class="m-tag">SPIDER OPTICS</span>
+                  </a>
+                  <button class="cyber-btn menu-fs-btn" data-menu-fs="visual" type="button" title="直接全屏探索">⛶</button>
+                </div>
+              </div>
+            </li>
+            <li class="menu-link-row">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-lab" class="menu-link" data-nav>
+                    <span class="m-num">03</span>
+                    <span class="m-txt">3D SHADER LAB // 实验舱</span>
+                    <span class="m-tag">5 MODULES</span>
+                  </a>
+                  <button class="cyber-btn menu-fs-btn" data-menu-fs="lab" type="button" title="直接全屏探索">⛶</button>
+                </div>
+              </div>
+            </li>
+            <li class="menu-link-row">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-works" class="menu-link" data-nav>
+                    <span class="m-num">04</span>
+                    <span class="m-txt">ORBITAL ARCHIVE // 星环</span>
+                    <span class="m-tag">12 CURVED PLATES</span>
+                  </a>
+                  <button class="cyber-btn menu-fs-btn" data-menu-fs="orbital" type="button" title="直接全屏探索">⛶</button>
+                </div>
+              </div>
+            </li>
+            <li class="menu-link-row">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-gallery" class="menu-link" data-nav>
+                    <span class="m-num">05</span>
+                    <span class="m-txt">SINGULARITY // 舰队陈列</span>
+                    <span class="m-tag">4 MEGASTRUCTURES</span>
+                  </a>
+                  <button class="cyber-btn menu-fs-btn" data-menu-fs="gallery" type="button" title="直接全屏探索">⛶</button>
+                </div>
+              </div>
+            </li>
+            <li class="menu-link-row">
+              <div class="menu-link-mask">
+                <div class="menu-link-inner">
+                  <a href="#sec-footer" class="menu-link" data-nav>
+                    <span class="m-num">06</span>
+                    <span class="m-txt">CONTACT // 信号发射台</span>
+                    <span class="m-tag">SIGNAL UPLINK</span>
+                  </a>
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <aside class="menu-preview-pane">
+            <div class="menu-preview-head">
+              <span class="mono-tag" id="menu-preview-code">01 // GARGANTUA + ARK-09</span>
+              <span class="mono-tag">LIVE HOLOSCOPE</span>
+            </div>
+            <canvas id="menu-preview-canvas" width="560" height="340"></canvas>
+            <h3 class="menu-preview-title" id="menu-preview-title">HERO SINGULARITY</h3>
+            <p class="menu-preview-desc" id="menu-preview-desc"></p>
+            <div class="menu-quick-actions">
+              <button class="cyber-btn" id="btn-sys-deck" type="button">TELEMETRY &amp; SYNTH [<span id="header-exp-count">0/6</span>]</button>
+              <button class="cyber-btn" id="btn-fx-scan" type="button">SCANLINES FX</button>
+              <button class="cyber-btn" id="btn-menu-replay" type="button">REPLAY INTRO</button>
+              <button class="cyber-btn" id="btn-menu-cmd" type="button">⌘K TERMINAL</button>
+              <button class="cyber-btn" id="btn-contact" type="button">CONTACT</button>
+              <button class="cyber-btn cyber-btn-green" id="btn-menu-overdrive" type="button">⚡ OVERDRIVE</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ================================================================
+         CONTACT SIGNAL TERMINAL MODAL
+         ================================================================ -->
+    <div id="contact-modal" class="modal-backdrop" aria-hidden="true" data-lenis-prevent>
+      <div class="modal-card">
+        <div class="modal-top">
+          <span class="mono-tag">SIGNAL UPLINK // 09</span>
+          <button class="cyber-btn" id="btn-close-contact" type="button">[ESC // CLOSE]</button>
+        </div>
+        <h2 class="modal-title">LAUNCH A PROJECT</h2>
+        <p class="modal-sub">选择协作方向并发送信号，实验室将于 24 小时内回传通信频率。</p>
+
+        <div class="tag-picker" id="contact-tags">
+          <button type="button" class="tag-chip is-active" data-tag="3D WEBGL">3D WEBGL</button>
+          <button type="button" class="tag-chip" data-tag="KINETIC BRAND">KINETIC BRAND</button>
+          <button type="button" class="tag-chip" data-tag="CREATIVE LAB">CREATIVE LAB</button>
+          <button type="button" class="tag-chip" data-tag="SHADER ART">SHADER ART</button>
+        </div>
+
+        <form id="contact-form" class="contact-form">
+          <div class="field-row">
+            <label>CALLSIGN / 称呼<input type="text" name="name" placeholder="NEO OPERATOR" required /></label>
+            <label>FREQUENCY / 邮箱<input type="email" name="email" placeholder="signal@kinetix.lab" required /></label>
+          </div>
+          <label>MISSION BRIEF / 项目简述<textarea name="brief" rows="3" placeholder="Describe your wild 3D vision..."></textarea></label>
+          <div class="modal-actions">
+            <span class="tx-status" id="tx-status">READY TO TRANSMIT</span>
+            <button class="contact-pill contact-pill-solid" type="submit">
+              <span class="pill-bg"></span>
+              <span class="pill-text">TRANSMIT SIGNAL</span>
+              <span class="pill-arrow">→</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         WORK DETAIL SLIDE-IN DRAWER
+         ================================================================ -->
+    <aside id="work-drawer" aria-hidden="true" data-lenis-prevent>
+      <div class="drawer-head">
+        <span class="mono-tag" id="drawer-code">ARCHIVE // 01</span>
+        <button class="cyber-btn" id="btn-close-drawer" type="button">[CLOSE ×]</button>
+      </div>
+      <canvas id="drawer-canvas" width="520" height="240"></canvas>
+      <h3 class="drawer-title" id="drawer-title">GYRO-QUARTZ CORE</h3>
+      <p class="drawer-desc" id="drawer-desc"></p>
+      <div class="drawer-specs" id="drawer-specs"></div>
+      <div class="drawer-foot">
+        <button class="cyber-btn cyber-btn-green" id="btn-drawer-lab" type="button">[OPEN IN 3D LAB →]</button>
+      </div>
+    </aside>
+
+    <!-- ================================================================
+         MAIN SCROLLING EXPERIENCE
+         ================================================================ -->
+    <main id="smooth-wrapper">
+      <!-- SECTION 1: HERO -->
+      <section id="sec-hero" class="sec-hero">
+        <div class="hero-sticky">
+          <div class="hero-stage" id="hero-stage">
+            <canvas id="hero-canvas" aria-hidden="true"></canvas>
+            <div class="hero-glow-pool" aria-hidden="true"></div>
+          </div>
+
+          <div class="hero-editorial">
+            <div class="hero-kicker">KINETIX // 09</div>
+            <h1 class="hero-headline" id="hero-headline">
+              <span class="line-mask"><span class="line-inner line-white" data-hover-word>BEYOND</span></span>
+              <span class="line-mask"><span class="line-inner stroke-green" data-hover-word>HORIZON</span></span>
+            </h1>
+            <p class="hero-sub">深空实时引力透镜与三维交互实验站</p>
+            <div class="hero-actions">
+              <button class="cyber-btn cyber-btn-green" id="btn-hero-warp" type="button">WARP</button>
+              <button class="cyber-btn fs-trigger-btn" data-fs-target="hero" type="button">⛶ EXPLORE</button>
+            </div>
+          </div>
+
+          <div class="hero-reveal" id="hero-reveal">
+            <div class="hero-reveal-kicker">MERIDIAN-07 // DEEP SPACE LAB</div>
+            <h2 class="hero-reveal-title">ENGINEERING<br /><span class="stroke-green">THE INFINITE</span></h2>
+            <p class="hero-reveal-sub">在浏览器中实时渲染的深空宇宙</p>
+            <div class="hero-stats">
+              <div><strong data-count="12">00</strong><span>星环档案</span></div>
+              <div><strong data-count="5">00</strong><span>实时着色器</span></div>
+              <div><strong data-count="360" data-suffix="°">000°</strong><span>全景探索</span></div>
+            </div>
+          </div>
+
+          <div class="hero-bottom-hud">
+            <div class="hero-micro-left">
+              <span class="dot-live"></span>
+              <span id="hero-style-badge">01 COBALT // AZURE</span>
+            </div>
+
+            <a class="scroll-beacon" href="#sec-visual">
+              <span class="beacon-text">↓ SCROLL</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: VISUAL FIRST // QUIET BIONIC OPTIC STAGE -->
+      <section id="sec-visual" class="sec-visual">
+        <div class="marquee-wall" aria-hidden="true">
+          <div class="marquee-row" data-dir="-1">
+            <div class="marquee-track">
+              <span><em>OPTICAL</em><em>SINGULARITY</em><em>BIONIC</em><em>TRACKING</em></span>
+              <span><em>OPTICAL</em><em>SINGULARITY</em><em>BIONIC</em><em>TRACKING</em></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="eyeball-stage" id="eyeball-stage">
+          <canvas id="eyeball-canvas" aria-label="3D Cursor-Tracking Cyber Spider Eyeball"></canvas>
+
+          <div class="stage-hud-bottom">
+            <div class="stage-modes" role="group" aria-label="眼球光学模式">
+              <button class="stage-mode-btn is-active" data-eye-mode="0" type="button">BIONIC</button>
+              <button class="stage-mode-btn" data-eye-mode="1" type="button">MECH</button>
+              <button class="stage-mode-btn" data-eye-mode="2" type="button">X-RAY</button>
+            </div>
+            <button class="stage-mode-btn fs-trigger-btn" data-fs-target="visual" type="button">⛶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2.5: VOYAGE TIMELINE // PINNED HORIZONTAL SCROLL + 3D ROTATING ARK-09 -->
+      <section id="sec-voyage" class="sec-voyage">
+        <div class="voyage-sticky">
+          <canvas id="voyage-canvas" aria-label="ARK-09 rotating"></canvas>
+          <div class="voyage-intro">
+            <div class="sec-kicker">MISSION LOG // 航行日志</div>
+            <p class="voyage-statement">每一次滚动，都是一次跃迁</p>
+          </div>
+          <div class="voyage-track" id="voyage-track">
+            <article class="voyage-item is-up">
+              <span class="voyage-year">2031</span>
+              <h3>FIRST LIGHT</h3>
+              <p>首次捕获引力透镜光环</p>
+            </article>
+            <article class="voyage-item is-down">
+              <span class="voyage-year">2049</span>
+              <h3>WARP IGNITION</h3>
+              <p>曲率引擎首次点火</p>
+            </article>
+            <article class="voyage-item is-up">
+              <span class="voyage-year">2077</span>
+              <h3>ARK-09</h3>
+              <p>利维坦方舟下水</p>
+            </article>
+            <article class="voyage-item is-down">
+              <span class="voyage-year">2112</span>
+              <h3>DYSON ARRAY</h3>
+              <p>戴森阵列环绕恒星</p>
+            </article>
+            <article class="voyage-item is-up">
+              <span class="voyage-year">2199</span>
+              <h3>HORIZON</h3>
+              <p>穿越事件视界</p>
+            </article>
+          </div>
+          <div class="voyage-progress"><i id="voyage-progress-fill"></i></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: REALTIME 3D SHADER LAB (ALL 5 INTERACTIVE 3D MODULES) -->
+      <section id="sec-lab" class="sec-lab">
+        <div class="section-head minimal-head">
+          <div class="sec-kicker">03 / LAB</div>
+          <h2 class="sec-title">SHADER <span class="stroke-green">ENGINE</span></h2>
+        </div>
+
+        <div class="lab-shell">
+          <div class="lab-topbar">
+            <div class="lab-tabs" role="tablist">
+              <button class="lab-tab is-active" data-lab-tab="0" type="button">01 GYRO</button>
+              <button class="lab-tab" data-lab-tab="1" type="button">02 WAVE</button>
+              <button class="lab-tab" data-lab-tab="2" type="button">03 VAULT</button>
+              <button class="lab-tab" data-lab-tab="3" type="button">04 PHOTON</button>
+              <button class="lab-tab" data-lab-tab="4" type="button">05 IRIS</button>
+            </div>
+            <div class="lab-live-meta">
+              <span id="lab-fps">60 FPS</span>
+              <span class="sep">/</span>
+              <span id="lab-mode-label">GYRO CORE</span>
+              <button class="cyber-btn snap-mini-btn" id="btn-snap-lab" type="button" title="抓拍当前3D帧">SNAP</button>
+              <button class="cyber-btn fs-trigger-btn" data-fs-target="lab" type="button" title="全屏探索">⛶</button>
+            </div>
+          </div>
+
+          <div class="lab-viewport">
+            <canvas id="lab-canvas" aria-label="Realtime 3D Shader Lab"></canvas>
+          </div>
+
+          <div class="lab-controls">
+            <!-- Controls 0: Gyro Core -->
+            <div class="lab-ctrl-row is-active" data-lab-ctrl="0">
+              <div class="charge-bar"><div class="charge-bar-fill" id="lab-charge-fill"></div></div>
+              <button class="cyber-btn cyber-btn-green" id="btn-lab-pulse" type="button">PULSE</button>
+            </div>
+
+            <!-- Controls 1: Wave Basin -->
+            <div class="lab-ctrl-row" data-lab-ctrl="1">
+              <div class="btn-group">
+                <button class="cyber-btn is-active" data-wave-mode="0" type="button">INTERFERE</button>
+                <button class="cyber-btn" data-wave-mode="1" type="button">TOPO</button>
+                <button class="cyber-btn" data-wave-mode="2" type="button">WIRE</button>
+              </div>
+              <label class="lab-slider">
+                <span>GAIN <em id="lab-gain-val">1.00</em></span>
+                <input id="lab-gain" type="range" min="0.4" max="2.0" step="0.05" value="1.0" />
+              </label>
+              <button class="cyber-btn cyber-btn-green" id="btn-lab-probe" type="button">PROBE</button>
+            </div>
+
+            <!-- Controls 2: Cosmic Mega Archive -->
+            <div class="lab-ctrl-row" data-lab-ctrl="2">
+              <div class="btn-group">
+                <button class="cyber-btn is-active" data-specimen="0" type="button">LEVIATHAN</button>
+                <button class="cyber-btn" data-specimen="1" type="button">HELIOS</button>
+                <button class="cyber-btn" data-specimen="2" type="button">RINGWORLD</button>
+                <button class="cyber-btn" data-specimen="3" type="button">STARGATE</button>
+              </div>
+              <div class="spec-telemetry">
+                <span><strong id="lab-spec-idx">18.6 KM</strong></span>
+                <span><strong id="lab-spec-temp">4.20 K</strong></span>
+                <span><strong id="lab-spec-mass">6.4×10⁹ T</strong></span>
+              </div>
+              <button class="cyber-btn cyber-btn-green" id="btn-lab-explode" type="button">EXPLODE</button>
+            </div>
+
+            <!-- Controls 3: Photon 28K -->
+            <div class="lab-ctrl-row" data-lab-ctrl="3">
+              <div class="btn-group">
+                <button class="cyber-btn is-active" data-formation="0" type="button">ORBIT</button>
+                <button class="cyber-btn" data-formation="1" type="button">TORUS</button>
+                <button class="cyber-btn" data-formation="2" type="button">LATTICE</button>
+                <button class="cyber-btn" data-formation="3" type="button">SPIRAL</button>
+              </div>
+              <button class="cyber-btn cyber-btn-green" id="btn-lab-polarity" type="button">REPEL</button>
+            </div>
+
+            <!-- Controls 4: Horizon Iris 12 -->
+            <div class="lab-ctrl-row" data-lab-ctrl="4">
+              <div class="spec-telemetry">
+                <span>12 BLADES</span>
+                <span id="lab-beam-state">STANDBY</span>
+              </div>
+              <button class="cyber-btn cyber-btn-green" id="btn-lab-transmit" type="button">TRANSMIT</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: 3D ZERO-GRAVITY ORBITAL ARCHIVE -->
+      <section id="sec-works" class="sec-works">
+        <svg class="portal-rings" aria-hidden="true" viewBox="0 0 400 400">
+          <circle cx="200" cy="200" r="142" />
+          <circle cx="200" cy="200" r="176" />
+        </svg>
+        <div class="orbital-stage" id="orbital-stage">
+          <canvas id="orbital-canvas" aria-label="3D Zero-Gravity Orbital Archive"></canvas>
+
+          <div class="orbital-hud-tl">
+            <div class="sec-kicker">04 / ORBITAL</div>
+            <h2 class="sec-title">ORBITAL <span class="stroke-green">ARCHIVE</span></h2>
+            <div class="orbital-telemetry" id="orbital-azimuth">000°</div>
+          </div>
+
+          <div class="orbital-cats" role="group" aria-label="三维轨道分类筛选">
+            <button class="orbit-cat-btn is-active" data-orbit-cat="all" type="button">ALL</button>
+            <button class="orbit-cat-btn" data-orbit-cat="singularity" type="button">SINGULARITY</button>
+            <button class="orbit-cat-btn" data-orbit-cat="starships" type="button">STARSHIPS</button>
+            <button class="orbit-cat-btn" data-orbit-cat="shaders" type="button">SHADERS</button>
+            <button class="orbit-cat-btn" data-orbit-cat="optics" type="button">OPTICS</button>
+          </div>
+
+          <!-- Unified Single Minimal Frosted Glass Bottom Capsule -->
+          <div class="orbital-dock-minimal" id="orbital-focus-dock">
+            <button class="cyber-btn orbit-step-btn" id="btn-orbit-prev" type="button">←</button>
+            <div class="orbit-active-meta">
+              <span id="orbital-active-code">ARC // 01</span>
+              <strong id="orbital-active-title">GARGANTUA</strong>
+            </div>
+            <button class="cyber-btn orbit-step-btn" id="btn-orbit-next" type="button">→</button>
+            <span class="dock-sep"></span>
+            <button class="cyber-btn cyber-btn-green" id="btn-orbit-open" type="button">OPEN</button>
+            <button class="zero-g-toggle is-on" id="btn-zero-gravity" type="button" aria-pressed="true" title="切换零重力 / 水平环绕">
+              <span class="zero-g-label">0G</span>
+              <span class="zero-g-track"><i class="zero-g-thumb"></i></span>
+            </button>
+            <button class="cyber-btn fs-trigger-btn" data-fs-target="orbital" type="button" title="全屏探索">⛶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: SINGULARITY & FLEET -->
+      <section id="sec-gallery" class="sec-gallery">
+        <div class="section-head minimal-head">
+          <div class="sec-kicker">05 / SINGULARITY</div>
+          <h2 class="sec-title">FLEET <span class="stroke-green">COMMAND</span></h2>
+        </div>
+
+        <div class="gallery-shell">
+          <div class="gallery-dossier">
+            <div class="gal-title-wrap">
+              <span class="mono-tag" id="gal-code">01 / 04</span>
+              <h3 class="gal-name" id="gal-name">GARGANTUA BLACK HOLE</h3>
+              <span class="gal-cn" id="gal-cn">卡冈图雅实时光线步进黑洞</span>
+            </div>
+            <div class="gal-metrics">
+              <div><span>MASS</span><strong id="gal-mass">4.2×10⁶ M☉</strong></div>
+              <div><span>TEMP</span><strong id="gal-temp">0.00 K</strong></div>
+              <div><span>CLASS</span><strong id="gal-cls">RAYMARCHED</strong></div>
+            </div>
+          </div>
+
+          <div class="gallery-viewport">
+            <canvas id="gallery-canvas" aria-label="Raymarched Black Hole and Quantum Starship"></canvas>
+          </div>
+
+          <div class="gallery-toolbar">
+            <div class="btn-group">
+              <button class="cyber-btn" id="btn-gal-prev" type="button">←</button>
+              <button class="cyber-btn is-active" data-gal-idx="0" type="button">01 BLACK HOLE</button>
+              <button class="cyber-btn" data-gal-idx="1" type="button">02 LEVIATHAN</button>
+              <button class="cyber-btn" data-gal-idx="2" type="button">03 HELIOS</button>
+              <button class="cyber-btn" data-gal-idx="3" type="button">04 STARGATE</button>
+              <button class="cyber-btn" id="btn-gal-next" type="button">→</button>
+            </div>
+
+            <!-- Black Hole Controls (Active on 01) -->
+            <div class="btn-group gal-subctrl is-active" id="gal-bh-ctrl">
+              <label class="lab-slider">
+                <span>MASS <em id="bh-mass-val">1.00</em></span>
+                <input id="bh-mass" type="range" min="0.65" max="1.6" step="0.05" value="1.0" />
+              </label>
+              <label class="lab-slider">
+                <span>SPIN <em id="bh-spin-val">1.15</em></span>
+                <input id="bh-spin" type="range" min="0.4" max="2.6" step="0.05" value="1.15" />
+              </label>
+              <button class="cyber-btn cyber-btn-green" id="btn-gal-jets" type="button">JETS</button>
+            </div>
+
+            <!-- Starship / Megastructure Controls (Active on 02..04) -->
+            <div class="btn-group gal-subctrl" id="gal-ship-ctrl">
+              <button class="cyber-btn" id="btn-gal-explode" type="button">EXPLODE</button>
+              <button class="cyber-btn" id="btn-gal-shield" type="button">SHIELD</button>
+              <button class="cyber-btn" id="btn-gal-holo" type="button">CAD</button>
+              <button class="cyber-btn cyber-btn-green" id="btn-gal-pulse" type="button">OVERDRIVE</button>
+            </div>
+
+            <div class="btn-group">
+              <button class="cyber-btn snap-mini-btn" id="btn-snap-gallery" type="button" title="抓拍当前3D帧">SNAP</button>
+              <button class="cyber-btn fs-trigger-btn" data-fs-target="gallery" type="button" title="全屏探索">⛶</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: GRAND FOOTER -->
+      <footer id="sec-footer" class="sec-footer">
+        <div class="footer-top">
+          <div class="footer-copy">
+            <span class="mono-tag">06 / UPLINK</span>
+            <h2 class="footer-title">
+              LET'S BUILD<br />
+              <span class="stroke-green hover-fill" id="footer-future">THE FUTURE</span>
+            </h2>
+          </div>
+
+          <button class="footer-cta-orb" id="btn-footer-contact" type="button">
+            <span>CONTACT ↗</span>
+          </button>
+        </div>
+
+        <div class="footer-bottom">
+          <span class="mono-tag" id="footer-clock">UTC 00:00:00 · KINETIX // 09</span>
+          <div class="footer-links">
+            <button class="cyber-btn" id="btn-footer-replay" type="button">REPLAY</button>
+            <button class="cyber-btn" id="btn-footer-top" type="button">TOP ↑</button>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Dual-Layer Custom Magnetic Cursor -->
+    <div id="cursor-dot" aria-hidden="true"></div>
+    <div id="cursor-ring" aria-hidden="true">
+      <span id="cursor-label"></span>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
