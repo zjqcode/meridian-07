@@ -23,10 +23,9 @@
   --flip-bg: #1e70ff;
   --flip-ink: #030816;
 
-  --font-display: 'Anton', 'Noto Sans SC', sans-serif;
-  --font-editorial: 'Syne', 'Noto Sans SC', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Noto Sans SC', monospace;
-  --font-sans: 'Noto Sans SC', sans-serif;
+  --font-display: 'Anton', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'PingFang SC', 'Microsoft YaHei', monospace;
+  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
 }
 
 html[data-style='eclipse'] {
@@ -1150,42 +1149,6 @@ body {
 [data-hover-word]:hover {
   transform: translateY(-6px) skewX(-3deg);
   text-shadow: 0 0 28px var(--green-dim);
-}
-
-/* Interactive Penrose Impossible Triangle */
-.hero-penrose {
-  flex-shrink: 0;
-  color: var(--white);
-  transition: transform 0.22s ease-out;
-}
-.pen-inner {
-  stroke: var(--green);
-}
-.hero-penrose:active {
-  transform: scale(0.94) !important;
-}
-.p-node {
-  animation: pulseNode 2.6s infinite ease-in-out;
-}
-.n2 {
-  animation-delay: 0.6s;
-}
-.n3 {
-  animation-delay: 1.2s;
-}
-.n4 {
-  animation-delay: 1.8s;
-}
-@keyframes pulseNode {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.45);
-    opacity: 1;
-  }
 }
 
 .hero-bottom-hud {

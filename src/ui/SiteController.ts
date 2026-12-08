@@ -3,14 +3,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import type { IntroSequence } from '../animations/IntroSequence';
 import type { SoundEngine } from '../audio/SoundEngine';
-import { ART_STYLES, type StyleId } from '../styles/themes';
+import { ART_STYLES, type ArtStyleConfig, type StyleId } from '../styles/themes';
 import { ARTIFACTS, SPECIMENS, WORKS_DATA } from '../types';
 import type { ArtifactGalleryScene } from '../webgl/ArtifactGalleryScene';
 import type { CyberSpiderEyeScene } from '../webgl/CyberSpiderEyeScene';
 import type { HeroScene } from '../webgl/HeroScene';
-import type { OrbitalArchiveScene, OrbitalCategory } from '../webgl/OrbitalArchiveScene';
+import type { OrbitalArchiveScene, OrbitalCallbacks, OrbitalCategory } from '../webgl/OrbitalArchiveScene';
 import type { ShaderLabScene } from '../webgl/ShaderLabScene';
-import { VoyageScene } from '../webgl/VoyageScene';
+import type { VoyageScene } from '../webgl/VoyageScene';
 import { CommandTerminal } from './CommandTerminal';
 import { LightThread } from './LightThread';
 import { MissionTelemetryDeck } from './MissionTelemetryDeck';
@@ -34,11 +34,20 @@ export class SiteController {
   private readonly intro: IntroSequence;
   private readonly sound: SoundEngine;
   private readonly heroScene: HeroScene;
-  private readonly eyeScene: CyberSpiderEyeScene;
-  private readonly labScene: ShaderLabScene;
-  private readonly orbitalScene: OrbitalArchiveScene;
-  private readonly galleryScene: ArtifactGalleryScene;
-  private readonly voyageScene: VoyageScene;
+  private eyeScene: CyberSpiderEyeScene | null = null;
+  private eyePromise: Promise<CyberSpiderEyeScene> | null = null;
+  private labScene: ShaderLabScene | null = null;
+  private labPromise: Promise<ShaderLabScene> | null = null;
+  private orbitalScene: OrbitalArchiveScene | null = null;
+  private orbitalPromise: Promise<OrbitalArchiveScene> | null = null;
+  private orbitalCallbacks?: OrbitalCallbacks;
+  private galleryScene: ArtifactGalleryScene | null = null;
+  private galleryPromise: Promise<ArtifactGalleryScene> | null = null;
+  private gallerySelectHandler?: (idx: number) => void;
+  private voyageScene: VoyageScene | null = null;
+  private voyagePromise: Promise<VoyageScene> | null = null;
+  private pendingVoyageProgress = 0;
+  private activeStyleConfig: ArtStyleConfig = ART_STYLES.cobalt;
   private readonly lightThread: LightThread;
   private readonly snapshotStudio = new SnapshotStudio();
   private readonly missionDeck: MissionTelemetryDeck;
@@ -86,18 +95,10 @@ export class SiteController {
     intro: IntroSequence,
     sound: SoundEngine,
     heroScene: HeroScene,
-    eyeScene: CyberSpiderEyeScene,
-    labScene: ShaderLabScene,
-    orbitalScene: OrbitalArchiveScene,
-    galleryScene: ArtifactGalleryScene,
   ) {
     this.intro = intro;
     this.sound = sound;
     this.heroScene = heroScene;
-    this.eyeScene = eyeScene;
-    this.labScene = labScene;
-    this.orbitalScene = orbitalScene;
-    this.galleryScene = galleryScene;
 
     this.lenis = new Lenis({
       duration: 1.15,
@@ -106,7 +107,6 @@ export class SiteController {
     });
     this.lenis.on('scroll', ScrollTrigger.update);
 
-    this.voyageScene = new VoyageScene(document.getElementById('voyage-canvas') as HTMLCanvasElement);
     this.lightThread = new LightThread(document.getElementById('smooth-wrapper')!);
 
     this.missionDeck = new MissionTelemetryDeck(
@@ -129,13 +129,116 @@ export class SiteController {
     this.initHeroMorph();
     this.initVoyage();
     this.initOrbitalPortal();
+    this.initLazyScenes();
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
     this.applyArtStyle('cobalt', false);
     this.startLoop();
   }
 
+  private ensureEyeScene(): Promise<CyberSpiderEyeScene> {
+    if (this.eyeScene) return Promise.resolve(this.eyeScene);
+    if (!this.eyePromise) {
+      this.eyePromise = import('../webgl/CyberSpiderEyeScene').then(({ CyberSpiderEyeScene }) => {
+        const canvas = document.getElementById('eyeball-canvas') as HTMLCanvasElement;
+        const scene = new CyberSpiderEyeScene(canvas, () => this.sound.playPulse(0.55));
+        scene.setStyle(this.activeStyleConfig);
+        this.eyeScene = scene;
+        return scene;
+      });
+    }
+    return this.eyePromise;
+  }
+
+  private ensureVoyageScene(): Promise<VoyageScene> {
+    if (this.voyageScene) return Promise.resolve(this.voyageScene);
+    if (!this.voyagePromise) {
+      this.voyagePromise = import('../webgl/VoyageScene').then(({ VoyageScene }) => {
+        const canvas = document.getElementById('voyage-canvas') as HTMLCanvasElement;
+        const scene = new VoyageScene(canvas);
+        scene.setStyle(this.activeStyleConfig);
+        scene.setProgress(this.pendingVoyageProgress);
+        this.voyageScene = scene;
+        return scene;
+      });
+    }
+    return this.voyagePromise;
+  }
+
+  private ensureLabScene(): Promise<ShaderLabScene> {
+    if (this.labScene) return Promise.resolve(this.labScene);
+    if (!this.labPromise) {
+      this.labPromise = import('../webgl/ShaderLabScene').then(({ ShaderLabScene }) => {
+        const canvas = document.getElementById('lab-canvas') as HTMLCanvasElement;
+        const scene = new ShaderLabScene(canvas, this.sound);
+        scene.setStyle(this.activeStyleConfig);
+        this.labScene = scene;
+        return scene;
+      });
+    }
+    return this.labPromise;
+  }
+
+  private ensureOrbitalScene(): Promise<OrbitalArchiveScene> {
+    if (this.orbitalScene) return Promise.resolve(this.orbitalScene);
+    if (!this.orbitalPromise) {
+      this.orbitalPromise = import('../webgl/OrbitalArchiveScene').then(({ OrbitalArchiveScene }) => {
+        const canvas = document.getElementById('orbital-canvas') as HTMLCanvasElement;
+        const scene = new OrbitalArchiveScene(canvas, this.orbitalCallbacks);
+        scene.setStyle(this.activeStyleConfig);
+        this.orbitalScene = scene;
+        return scene;
+      });
+    }
+    return this.orbitalPromise;
+  }
+
+  private ensureGalleryScene(): Promise<ArtifactGalleryScene> {
+    if (this.galleryScene) return Promise.resolve(this.galleryScene);
+    if (!this.galleryPromise) {
+      this.galleryPromise = import('../webgl/ArtifactGalleryScene').then(({ ArtifactGalleryScene }) => {
+        const canvas = document.getElementById('gallery-canvas') as HTMLCanvasElement;
+        const scene = new ArtifactGalleryScene(canvas);
+        if (this.gallerySelectHandler) {
+          (scene as unknown as { onSelectChange?: (i: number) => void }).onSelectChange = this.gallerySelectHandler;
+        }
+        scene.setStyle(this.activeStyleConfig);
+        this.galleryScene = scene;
+        return scene;
+      });
+    }
+    return this.galleryPromise;
+  }
+
+  private initLazyScenes(): void {
+    const loaders: Record<string, () => void> = {
+      'sec-visual': () => void this.ensureEyeScene(),
+      'sec-voyage': () => void this.ensureVoyageScene(),
+      'sec-lab': () => void this.ensureLabScene(),
+      'sec-works': () => void this.ensureOrbitalScene(),
+      'sec-gallery': () => void this.ensureGalleryScene(),
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const fn = loaders[entry.target.id];
+          if (fn) {
+            fn();
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: '650px 0px', threshold: 0.01 },
+    );
+    Object.keys(loaders).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+  }
+
   public applyArtStyle(styleId: StyleId, animateWipe = true): void {
     const cfg = ART_STYLES[styleId];
+    this.activeStyleConfig = cfg;
     this.activeAccentCss = cfg.accentCss;
     this.activeSecondaryCss = cfg.secondaryCss;
     this.activeBgCss = cfg.bgCss;
@@ -150,11 +253,11 @@ export class SiteController {
       if (badge) badge.textContent = cfg.code;
 
       this.heroScene.setStyle(cfg);
-      this.voyageScene.setStyle(cfg);
-      this.eyeScene.setStyle(cfg);
-      this.labScene.setStyle(cfg);
-      this.orbitalScene.setStyle(cfg);
-      this.galleryScene.setStyle(cfg);
+      this.voyageScene?.setStyle(cfg);
+      this.eyeScene?.setStyle(cfg);
+      this.labScene?.setStyle(cfg);
+      this.orbitalScene?.setStyle(cfg);
+      this.galleryScene?.setStyle(cfg);
       this.missionDeck.setPalette(cfg.accentCss, cfg.secondaryCss);
       this.portalMenu.setPalette(cfg.accentCss, cfg.secondaryCss, cfg.bgCss);
     };
@@ -293,8 +396,10 @@ export class SiteController {
       btn.addEventListener('click', () => {
         modeBtns.forEach((b) => b.classList.remove('is-active'));
         btn.classList.add('is-active');
-        this.eyeScene.setMode(Number(btn.dataset.eyeMode || 0));
-        this.eyeScene.triggerScanBlink();
+        void this.ensureEyeScene().then((scene) => {
+          scene.setMode(Number(btn.dataset.eyeMode || 0));
+          scene.triggerScanBlink();
+        });
         this.missionDeck.unlock('optic');
       });
     });
@@ -330,7 +435,7 @@ export class SiteController {
       ctrls.forEach((c, i) => c.classList.toggle('is-active', i === idx));
       if (hintEl) hintEl.textContent = hints[idx];
       modeLbl.textContent = labels[idx];
-      this.labScene.setTab(idx);
+      void this.ensureLabScene().then((scene) => scene.setTab(idx));
       this.sound.playClick();
     };
 
@@ -343,7 +448,7 @@ export class SiteController {
 
     // Tab 0: Gyro Core
     document.getElementById('btn-lab-pulse')?.addEventListener('click', () => {
-      this.labScene.ch1.firePulse(1.0);
+      void this.ensureLabScene().then((scene) => scene.ch1.firePulse(1.0));
       this.missionDeck.unlock('lab');
     });
 
@@ -353,7 +458,7 @@ export class SiteController {
       btn.addEventListener('click', () => {
         waveBtns.forEach((b) => b.classList.remove('is-active'));
         btn.classList.add('is-active');
-        this.labScene.ch2.setMode(Number(btn.dataset.waveMode || 0));
+        void this.ensureLabScene().then((scene) => scene.ch2.setMode(Number(btn.dataset.waveMode || 0)));
         this.sound.playClick();
       });
     });
@@ -362,12 +467,12 @@ export class SiteController {
     const gainVal = document.getElementById('lab-gain-val');
     gainSlider?.addEventListener('input', () => {
       const v = Number(gainSlider.value);
-      this.labScene.ch2.setGain(v);
+      void this.ensureLabScene().then((scene) => scene.ch2.setGain(v));
       if (gainVal) gainVal.textContent = v.toFixed(2);
     });
 
     document.getElementById('btn-lab-probe')?.addEventListener('click', () => {
-      this.labScene.ch2.dropCenterProbe();
+      void this.ensureLabScene().then((scene) => scene.ch2.dropCenterProbe());
       this.sound.playPulse(0.7);
       this.missionDeck.unlock('lab');
     });
@@ -382,7 +487,7 @@ export class SiteController {
         const id = Number(btn.dataset.specimen || 0);
         specBtns.forEach((b) => b.classList.remove('is-active'));
         btn.classList.add('is-active');
-        this.labScene.ch3.setSpecimen(id);
+        void this.ensureLabScene().then((scene) => scene.ch3.setSpecimen(id));
         const spec = SPECIMENS[id];
         if (specIdx) specIdx.textContent = spec.idx;
         if (specTemp) specTemp.textContent = spec.temp;
@@ -393,8 +498,10 @@ export class SiteController {
 
     const explodeBtn = document.getElementById('btn-lab-explode')!;
     explodeBtn.addEventListener('click', () => {
-      const ex = this.labScene.ch3.toggleExplode();
-      explodeBtn.classList.toggle('is-active', ex);
+      void this.ensureLabScene().then((scene) => {
+        const ex = scene.ch3.toggleExplode();
+        explodeBtn.classList.toggle('is-active', ex);
+      });
       this.sound.playMorph();
     });
 
@@ -404,23 +511,25 @@ export class SiteController {
       btn.addEventListener('click', () => {
         formBtns.forEach((b) => b.classList.remove('is-active'));
         btn.classList.add('is-active');
-        this.labScene.ch4.setFormation(Number(btn.dataset.formation || 0));
+        void this.ensureLabScene().then((scene) => scene.ch4.setFormation(Number(btn.dataset.formation || 0)));
         this.sound.playMorph();
       });
     });
 
     const polBtn = document.getElementById('btn-lab-polarity')!;
     polBtn.addEventListener('click', () => {
-      const p = this.labScene.ch4.togglePolarity();
-      polBtn.textContent = p > 0 ? '[FIELD: REPEL]' : '[FIELD: ATTRACT]';
-      polBtn.classList.toggle('is-active', p < 0);
+      void this.ensureLabScene().then((scene) => {
+        const p = scene.ch4.togglePolarity();
+        polBtn.textContent = p > 0 ? '[FIELD: REPEL]' : '[FIELD: ATTRACT]';
+        polBtn.classList.toggle('is-active', p < 0);
+      });
       this.sound.playClick();
     });
 
     // Tab 4: Horizon Iris 12
     const beamState = document.getElementById('lab-beam-state');
     document.getElementById('btn-lab-transmit')?.addEventListener('click', () => {
-      this.labScene.ch5.triggerTransmit();
+      void this.ensureLabScene().then((scene) => scene.ch5.triggerTransmit());
       this.sound.playPulse(1.1);
       if (beamState) {
         beamState.textContent = 'UPLINK ACTIVE';
@@ -442,7 +551,7 @@ export class SiteController {
     const idxBtns = document.querySelectorAll<HTMLButtonElement>('[data-gal-idx]');
     const bhCtrl = document.getElementById('gal-bh-ctrl')!;
     const shipCtrl = document.getElementById('gal-ship-ctrl')!;
-    const hintEl = document.getElementById('gal-hint')!;
+    const hintEl = document.getElementById('gal-hint');
 
     const updateGalleryUI = (idx: number) => {
       const art = ARTIFACTS[idx];
@@ -457,12 +566,14 @@ export class SiteController {
       const isBH = idx === 0;
       bhCtrl.classList.toggle('is-active', isBH);
       shipCtrl.classList.toggle('is-active', !isBH);
-      hintEl.textContent = isBH
-        ? '360° 拖拽环绕黑洞 · 观察背面吸积盘被引力弯曲成上下光弧'
-        : '360° 拖拽环绕未来巨构 · 观察微窗灯海、悬浮机翼与护航舰队尺度';
+      if (hintEl) {
+        hintEl.textContent = isBH
+          ? '360° 拖拽环绕黑洞 · 观察背面吸积盘被引力弯曲成上下光弧'
+          : '360° 拖拽环绕未来巨构 · 观察微窗灯海、悬浮机翼与护航舰队尺度';
+      }
     };
 
-    (this.galleryScene as unknown as { onSelectChange?: (i: number) => void }).onSelectChange = (idx: number) => {
+    this.gallerySelectHandler = (idx: number) => {
       updateGalleryUI(idx);
       this.sound.playClick();
     };
@@ -470,22 +581,22 @@ export class SiteController {
     idxBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.galIdx || 0);
-        this.galleryScene.selectArtifact(idx);
+        void this.ensureGalleryScene().then((scene) => scene.selectArtifact(idx));
       });
     });
 
     document.getElementById('btn-gal-prev')?.addEventListener('click', () => {
-      this.galleryScene.stepArtifact(-1);
+      void this.ensureGalleryScene().then((scene) => scene.stepArtifact(-1));
     });
     document.getElementById('btn-gal-next')?.addEventListener('click', () => {
-      this.galleryScene.stepArtifact(1);
+      void this.ensureGalleryScene().then((scene) => scene.stepArtifact(1));
     });
 
     const massInput = document.getElementById('bh-mass') as HTMLInputElement | null;
     const massVal = document.getElementById('bh-mass-val');
     massInput?.addEventListener('input', () => {
       const v = Number(massInput.value);
-      this.galleryScene.setBlackHoleMass(v);
+      void this.ensureGalleryScene().then((scene) => scene.setBlackHoleMass(v));
       if (massVal) massVal.textContent = v.toFixed(2);
     });
 
@@ -493,67 +604,77 @@ export class SiteController {
     const spinVal = document.getElementById('bh-spin-val');
     spinInput?.addEventListener('input', () => {
       const v = Number(spinInput.value);
-      this.galleryScene.setBlackHoleSpin(v);
+      void this.ensureGalleryScene().then((scene) => scene.setBlackHoleSpin(v));
       if (spinVal) spinVal.textContent = v.toFixed(2);
     });
 
     const jetsBtn = document.getElementById('btn-gal-jets')!;
     jetsBtn.addEventListener('click', () => {
-      const on = this.galleryScene.toggleQuasarJets();
-      jetsBtn.classList.toggle('is-active', on);
+      void this.ensureGalleryScene().then((scene) => {
+        const on = scene.toggleQuasarJets();
+        jetsBtn.classList.toggle('is-active', on);
+      });
       this.sound.playPulse(0.95);
       this.missionDeck.unlock('blackhole');
     });
 
     const galExplode = document.getElementById('btn-gal-explode')!;
     galExplode.addEventListener('click', () => {
-      const ex = this.galleryScene.toggleExplode();
-      galExplode.classList.toggle('is-active', ex);
+      void this.ensureGalleryScene().then((scene) => {
+        const ex = scene.toggleExplode();
+        galExplode.classList.toggle('is-active', ex);
+      });
       this.sound.playMorph();
     });
 
     document.getElementById('btn-gal-shield')?.addEventListener('click', () => {
-      this.galleryScene.triggerShieldOrIgnite();
+      void this.ensureGalleryScene().then((scene) => scene.triggerShieldOrIgnite());
       this.sound.playPulse(0.85);
     });
 
     const galHolo = document.getElementById('btn-gal-holo')!;
     galHolo.addEventListener('click', () => {
-      const h = this.galleryScene.toggleHolo();
-      galHolo.classList.toggle('is-active', h);
+      void this.ensureGalleryScene().then((scene) => {
+        const h = scene.toggleHolo();
+        galHolo.classList.toggle('is-active', h);
+      });
       this.sound.playClick();
     });
 
     document.getElementById('btn-gal-pulse')?.addEventListener('click', () => {
-      this.galleryScene.triggerPulse();
+      void this.ensureGalleryScene().then((scene) => scene.triggerPulse());
       this.sound.playPulse(1.05);
       this.missionDeck.unlock('blackhole');
     });
   }
 
   private bindSnapshotAndCommandDeck(): void {
-    const takeShot = (target: 'hero' | 'eye' | 'lab' | 'orbital' | 'gallery') => {
+    const takeShot = async (target: 'hero' | 'eye' | 'lab' | 'orbital' | 'gallery') => {
       this.sound.playShutter();
       if (target === 'hero') {
         this.snapshotStudio.capture(this.heroScene.captureFrame(), 'HERO // GARGANTUA + LEVIATHAN', this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
       } else if (target === 'eye') {
-        this.snapshotStudio.capture(this.eyeScene.captureFrame(), 'VISUAL FIRST // BIONIC OPTIC', this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
+        const scene = await this.ensureEyeScene();
+        this.snapshotStudio.capture(scene.captureFrame(), 'VISUAL FIRST // BIONIC OPTIC', this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
       } else if (target === 'lab') {
+        const scene = await this.ensureLabScene();
         const title = document.getElementById('lab-mode-label')?.textContent || '3D SHADER LAB';
-        this.snapshotStudio.capture(this.labScene.captureFrame(), `3D LAB // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
+        this.snapshotStudio.capture(scene.captureFrame(), `3D LAB // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
       } else if (target === 'orbital') {
+        const scene = await this.ensureOrbitalScene();
         const title = document.getElementById('orbital-active-title')?.textContent || 'ORBITAL ARCHIVE';
-        this.snapshotStudio.capture(this.orbitalScene.captureFrame(), `ORBITAL // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
+        this.snapshotStudio.capture(scene.captureFrame(), `ORBITAL // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
       } else {
+        const scene = await this.ensureGalleryScene();
         const title = document.getElementById('gal-name')?.textContent || 'BLACK HOLE';
-        this.snapshotStudio.capture(this.galleryScene.captureFrame(), `SINGULARITY // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
+        this.snapshotStudio.capture(scene.captureFrame(), `SINGULARITY // ${title}`, this.activeStyleCode, this.activeAccentCss, this.activeSecondaryCss, this.activeBgCss);
       }
       this.missionDeck.showToast(`OPTICAL CAPTURE READY // ${target.toUpperCase()}`);
     };
 
-    document.getElementById('btn-snap-lab')?.addEventListener('click', () => takeShot('lab'));
-    document.getElementById('btn-snap-orbital')?.addEventListener('click', () => takeShot('orbital'));
-    document.getElementById('btn-snap-gallery')?.addEventListener('click', () => takeShot('gallery'));
+    document.getElementById('btn-snap-lab')?.addEventListener('click', () => void takeShot('lab'));
+    document.getElementById('btn-snap-orbital')?.addEventListener('click', () => void takeShot('orbital'));
+    document.getElementById('btn-snap-gallery')?.addEventListener('click', () => void takeShot('gallery'));
 
     document.querySelectorAll<HTMLButtonElement>('[data-fs-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -564,20 +685,20 @@ export class SiteController {
 
     document.getElementById('btn-fs-exit')?.addEventListener('click', () => this.exitFullscreen());
     document.getElementById('btn-fs-snap')?.addEventListener('click', () => {
-      if (this.activeFsKey === 'hero') takeShot('hero');
-      else if (this.activeFsKey === 'visual') takeShot('eye');
-      else if (this.activeFsKey === 'lab') takeShot('lab');
-      else if (this.activeFsKey === 'orbital') takeShot('orbital');
-      else if (this.activeFsKey === 'gallery') takeShot('gallery');
+      if (this.activeFsKey === 'hero') void takeShot('hero');
+      else if (this.activeFsKey === 'visual') void takeShot('eye');
+      else if (this.activeFsKey === 'lab') void takeShot('lab');
+      else if (this.activeFsKey === 'orbital') void takeShot('orbital');
+      else if (this.activeFsKey === 'gallery') void takeShot('gallery');
     });
 
     const snapCurrent = () => {
       const idx = this.activeSectorIdx;
-      if (idx === 0) takeShot('hero');
-      else if (idx === 1) takeShot('eye');
-      else if (idx === 2) takeShot('lab');
-      else if (idx === 3) takeShot('orbital');
-      else takeShot('gallery');
+      if (idx === 0) void takeShot('hero');
+      else if (idx === 1) void takeShot('eye');
+      else if (idx === 2) void takeShot('lab');
+      else if (idx === 3) void takeShot('orbital');
+      else void takeShot('gallery');
     };
 
     const fullscreenCurrent = () => {
@@ -593,7 +714,7 @@ export class SiteController {
         { id: 'snap', group: 'OPTICS', label: 'CAPTURE 3D SNAPSHOT // 拍摄当前立体画面', hint: '[SNAP]', keywords: 'snap photo capture png 截图 拍照', run: () => snapCurrent() },
         { id: 'deck', group: 'SYSTEM', label: 'OPEN SYNTH & MISSION DECK // 声画与任务台', hint: '0/6', keywords: 'synth audio mission telemetry 合成器 任务', run: () => this.missionDeck.toggle(true) },
         { id: 'warp', group: 'HERO', label: 'TRIGGER WARP JUMP // 曲率跃迁', hint: 'SEC 01', keywords: 'warp jump hero 跃迁', run: () => { this.lenis.scrollTo('#sec-hero', { duration: 0.9 }); this.heroScene.triggerWarpJump(); this.missionDeck.unlock('warp'); } },
-        { id: 'jets', group: 'SINGULARITY', label: 'IGNITE QUASAR JETS // 类星体喷流', hint: 'SEC 05', keywords: 'black hole jets 黑洞 喷流', run: () => { this.lenis.scrollTo('#sec-gallery', { duration: 0.9 }); this.galleryScene.selectArtifact(0); this.galleryScene.toggleQuasarJets(); this.missionDeck.unlock('blackhole'); } },
+        { id: 'jets', group: 'SINGULARITY', label: 'IGNITE QUASAR JETS // 类星体喷流', hint: 'SEC 05', keywords: 'black hole jets 黑洞 喷流', run: () => { this.lenis.scrollTo('#sec-gallery', { duration: 0.9 }); void this.ensureGalleryScene().then((s) => { s.selectArtifact(0); s.toggleQuasarJets(); }); this.missionDeck.unlock('blackhole'); } },
         { id: 'zero-g', group: 'ORBITAL', label: 'TOGGLE ZERO GRAVITY // 切换星环重力模式', hint: 'SEC 04', keywords: 'orbital gravity ring 星环 重力', run: () => { this.lenis.scrollTo('#sec-works', { duration: 0.9 }); document.getElementById('btn-zero-gravity')?.click(); } },
         { id: 'st-cobalt', group: 'THEME', label: 'STYLE: 01 COBALT // 深海钴蓝+冰青', hint: 'BLUE', keywords: 'cobalt blue style theme 钴蓝', run: () => this.applyArtStyle('cobalt', true) },
         { id: 'st-eclipse', group: 'THEME', label: 'STYLE: 02 ECLIPSE // 烈焰日蚀橙+离子蓝', hint: 'ORANGE', keywords: 'eclipse orange style theme 日蚀 橙色', run: () => this.applyArtStyle('eclipse', true) },
@@ -620,9 +741,9 @@ export class SiteController {
       this.sound.playOverdriveChord();
     });
     this.heroScene.triggerWarpJump();
-    this.labScene.ch1.firePulse(1.2);
-    this.orbitalScene.stepPoster(1);
-    this.galleryScene.triggerPulse();
+    this.labScene?.ch1.firePulse(1.2);
+    this.orbitalScene?.stepPoster(1);
+    this.galleryScene?.triggerPulse();
     this.missionDeck.showToast('⚡ HYPER-OVERDRIVE ENGAGED // ALL CORES SYNCHRONIZED');
   }
 
@@ -648,6 +769,11 @@ export class SiteController {
 
     const el = document.querySelector<HTMLElement>(selectorMap[key]);
     if (!el) return;
+
+    if (key === 'visual') void this.ensureEyeScene();
+    else if (key === 'lab') void this.ensureLabScene();
+    else if (key === 'orbital') void this.ensureOrbitalScene();
+    else if (key === 'gallery') void this.ensureGalleryScene();
 
     this.activeFsKey = key;
     this.activeFsEl = el;
@@ -696,7 +822,7 @@ export class SiteController {
     const activeTitleEl = document.getElementById('orbital-active-title');
     const defaultTip = 'DRAG 360° 立体环绕 · CLICK 侧翼聚焦或正中打开档案';
 
-    this.orbitalScene.setCallbacks({
+    this.orbitalCallbacks = {
       onOpenWork: (workIdx) => {
         this.missionDeck.unlock('orbital');
         this.openDrawer(workIdx);
@@ -729,45 +855,47 @@ export class SiteController {
           this.cursorLabel.textContent = '';
         }
       },
-    });
+    };
 
     const catBtns = document.querySelectorAll<HTMLButtonElement>('[data-orbit-cat]');
     catBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const cat = (btn.dataset.orbitCat as OrbitalCategory) || 'all';
         catBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-        this.orbitalScene.setCategory(cat);
+        void this.ensureOrbitalScene().then((scene) => scene.setCategory(cat));
         this.missionDeck.unlock('orbital');
         this.sound.playClick();
       });
     });
 
     document.getElementById('btn-orbit-prev')?.addEventListener('click', () => {
-      this.orbitalScene.stepPoster(-1);
+      void this.ensureOrbitalScene().then((scene) => scene.stepPoster(-1));
       this.missionDeck.unlock('orbital');
       this.sound.playClick();
     });
 
     document.getElementById('btn-orbit-next')?.addEventListener('click', () => {
-      this.orbitalScene.stepPoster(1);
+      void this.ensureOrbitalScene().then((scene) => scene.stepPoster(1));
       this.missionDeck.unlock('orbital');
       this.sound.playClick();
     });
 
     document.getElementById('btn-orbit-open')?.addEventListener('click', () => {
-      this.orbitalScene.openActiveWork();
+      void this.ensureOrbitalScene().then((scene) => scene.openActiveWork());
     });
 
     const zeroGBtn = document.getElementById('btn-zero-gravity');
     zeroGBtn?.addEventListener('click', () => {
-      const on = this.orbitalScene.toggleZeroGravity();
-      zeroGBtn.classList.toggle('is-on', on);
-      zeroGBtn.setAttribute('aria-pressed', String(on));
+      void this.ensureOrbitalScene().then((scene) => {
+        const on = scene.toggleZeroGravity();
+        zeroGBtn.classList.toggle('is-on', on);
+        zeroGBtn.setAttribute('aria-pressed', String(on));
+      });
       this.sound.playMorph();
     });
 
     document.getElementById('btn-orbit-recenter')?.addEventListener('click', () => {
-      this.orbitalScene.recenter();
+      void this.ensureOrbitalScene().then((scene) => scene.recenter());
       this.sound.playClick();
     });
 
@@ -780,7 +908,7 @@ export class SiteController {
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
       if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
-        this.orbitalScene.stepPoster(e.key === 'ArrowRight' ? 1 : -1);
+        this.orbitalScene?.stepPoster(e.key === 'ArrowRight' ? 1 : -1);
         this.sound.playClick();
       }
     });
@@ -944,7 +1072,7 @@ export class SiteController {
         else this.cursorLabel.textContent = '↖ ↘';
       } else {
         const el = (e.target as HTMLElement | null)?.closest(
-          'button, a, #eyeball-canvas, #lab-canvas, #gallery-canvas, #hero-penrose, .sec-hero.is-stage-fullscreen #hero-canvas',
+          'button, a, #eyeball-canvas, #lab-canvas, #gallery-canvas, .sec-hero.is-stage-fullscreen #hero-canvas',
         ) as HTMLElement | null;
 
         if (el) {
@@ -1091,7 +1219,8 @@ export class SiteController {
         scrub: 0.8,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
-          this.voyageScene.setProgress(self.progress);
+          this.pendingVoyageProgress = self.progress;
+          this.voyageScene?.setProgress(self.progress);
           gsap.set('#voyage-progress-fill', { scaleX: self.progress });
         },
       },
@@ -1168,7 +1297,7 @@ export class SiteController {
       );
 
       const scrollVel = this.lenis.velocity || 0;
-      this.orbitalScene.addScrollImpulse(scrollVel);
+      this.orbitalScene?.addScrollImpulse(scrollVel);
       this.sound.updateScroll(pct / 100, scrollVel);
 
       const velBoost = Math.min(Math.abs(scrollVel) * 0.035, 0.45);
