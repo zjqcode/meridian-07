@@ -527,6 +527,30 @@ body {
 .circle-icon-btn.is-active {
   border-color: var(--green);
 }
+.circle-icon-btn.is-awaiting-audio {
+  position: relative;
+  border-color: var(--green);
+}
+.circle-icon-btn.is-awaiting-audio::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--green);
+  opacity: 0;
+  pointer-events: none;
+  animation: audioAwaitingPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes audioAwaitingPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
 
 .eq-bars {
   display: inline-flex;

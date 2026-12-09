@@ -49,6 +49,8 @@ export class SiteController {
   private pendingVoyageProgress = 0;
   private activeStyleConfig: ArtStyleConfig = ART_STYLES.cobalt;
   private userToggledAudio = false;
+  private audioUnlockCleanup: (() => void) | null = null;
+  private audioPromptTimer = 0;
   private readonly lightThread: LightThread;
   private readonly snapshotStudio = new SnapshotStudio();
   private readonly missionDeck: MissionTelemetryDeck;
@@ -133,6 +135,7 @@ export class SiteController {
     this.initLazyScenes();
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
     this.applyArtStyle('cobalt', false);
+    this.initAudioAutoStart();
     this.startLoop();
   }
 
@@ -338,25 +341,11 @@ export class SiteController {
     const audioBtn = document.getElementById('btn-audio')!;
     audioBtn.addEventListener('click', async () => {
       this.userToggledAudio = true;
+      this.clearAudioAwaiting();
       const on = await this.sound.toggle();
       this.syncAudioUI(on);
-      this.missionDeck.showToast(on ? 'AMBIENT BGM // ON [M]' : 'AMBIENT BGM // MUTED');
+      this.missionDeck.showToast(on ? 'DEEP SPACE SCORE // ON [M]' : 'DEEP SPACE SCORE // MUTED');
     });
-
-    window.addEventListener(
-      'pointerdown',
-      async (e) => {
-        if ((e.target as HTMLElement | null)?.closest('#btn-audio')) return;
-        if (this.userToggledAudio || this.sound.isEnabled()) return;
-        await this.sound.ensureEnabled();
-        const active = this.sound.isEnabled();
-        this.syncAudioUI(active);
-        if (active) {
-          this.missionDeck.showToast('AMBIENT BGM // MINIMAL SPACE ON [M]');
-        }
-      },
-      { once: true },
-    );
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -371,8 +360,66 @@ export class SiteController {
     });
   }
 
+  private clearAudioAwaiting(): void {
+    document.getElementById('btn-audio')?.classList.remove('is-awaiting-audio');
+    if (this.audioPromptTimer) {
+      window.clearTimeout(this.audioPromptTimer);
+      this.audioPromptTimer = 0;
+    }
+    this.audioUnlockCleanup?.();
+    this.audioUnlockCleanup = null;
+  }
+
+  private initAudioAutoStart(): void {
+    void this.sound.tryAutoStart().then((started) => {
+      if (this.userToggledAudio) return;
+      if (started) {
+        this.syncAudioUI(true);
+        this.clearAudioAwaiting();
+        return;
+      }
+
+      document.getElementById('btn-audio')?.classList.add('is-awaiting-audio');
+
+      let unlocking = false;
+      const unlockOnGesture = async (e: Event) => {
+        if (this.userToggledAudio || this.sound.isEnabled() || unlocking) return;
+        if ((e.target as HTMLElement | null)?.closest('#btn-audio')) return;
+        if (
+          e instanceof KeyboardEvent &&
+          (e.key.toLowerCase() === 'm' || e.metaKey || e.ctrlKey || e.altKey)
+        ) {
+          return;
+        }
+        unlocking = true;
+        const active = await this.sound.ensureEnabled();
+        unlocking = false;
+        if (active && !this.userToggledAudio) {
+          this.syncAudioUI(true);
+          this.clearAudioAwaiting();
+          this.missionDeck.showToast('DEEP SPACE SCORE // ON [M]');
+        }
+      };
+
+      const events = ['pointerdown', 'keydown', 'touchstart', 'click'] as const;
+      const opts: AddEventListenerOptions = { capture: true, passive: true };
+      events.forEach((ev) => window.addEventListener(ev, unlockOnGesture, opts));
+      this.audioUnlockCleanup = () => {
+        events.forEach((ev) => window.removeEventListener(ev, unlockOnGesture, opts));
+      };
+
+      this.audioPromptTimer = window.setTimeout(() => {
+        if (!this.sound.isEnabled() && !this.userToggledAudio) {
+          this.missionDeck.showToast('CLICK ANYWHERE OR PRESS [M] // 开启深空原声');
+        }
+      }, 2350);
+    });
+  }
+
   private syncAudioUI(on: boolean): void {
-    document.getElementById('btn-audio')?.classList.toggle('is-active', on);
+    const btn = document.getElementById('btn-audio');
+    btn?.classList.toggle('is-active', on);
+    if (on) btn?.classList.remove('is-awaiting-audio');
     document.getElementById('audio-eq')?.classList.toggle('is-on', on);
   }
 
