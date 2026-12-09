@@ -48,6 +48,7 @@ export class SiteController {
   private voyagePromise: Promise<VoyageScene> | null = null;
   private pendingVoyageProgress = 0;
   private activeStyleConfig: ArtStyleConfig = ART_STYLES.cobalt;
+  private userToggledAudio = false;
   private readonly lightThread: LightThread;
   private readonly snapshotStudio = new SnapshotStudio();
   private readonly missionDeck: MissionTelemetryDeck;
@@ -253,6 +254,7 @@ export class SiteController {
       if (badge) badge.textContent = cfg.code;
 
       this.heroScene.setStyle(cfg);
+      this.sound.setStyle(styleId);
       this.voyageScene?.setStyle(cfg);
       this.eyeScene?.setStyle(cfg);
       this.labScene?.setStyle(cfg);
@@ -334,12 +336,27 @@ export class SiteController {
     });
 
     const audioBtn = document.getElementById('btn-audio')!;
-    const eq = document.getElementById('audio-eq')!;
     audioBtn.addEventListener('click', async () => {
+      this.userToggledAudio = true;
       const on = await this.sound.toggle();
-      audioBtn.classList.toggle('is-active', on);
-      eq.classList.toggle('is-on', on);
+      this.syncAudioUI(on);
+      this.missionDeck.showToast(on ? 'AMBIENT BGM // ON [M]' : 'AMBIENT BGM // MUTED');
     });
+
+    window.addEventListener(
+      'pointerdown',
+      async (e) => {
+        if ((e.target as HTMLElement | null)?.closest('#btn-audio')) return;
+        if (this.userToggledAudio || this.sound.isEnabled()) return;
+        await this.sound.ensureEnabled();
+        const active = this.sound.isEnabled();
+        this.syncAudioUI(active);
+        if (active) {
+          this.missionDeck.showToast('AMBIENT BGM // MINIMAL SPACE ON [M]');
+        }
+      },
+      { once: true },
+    );
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -352,6 +369,11 @@ export class SiteController {
         audioBtn.click();
       }
     });
+  }
+
+  private syncAudioUI(on: boolean): void {
+    document.getElementById('btn-audio')?.classList.toggle('is-active', on);
+    document.getElementById('audio-eq')?.classList.toggle('is-on', on);
   }
 
   private bindHeroInteractions(): void {
@@ -738,6 +760,7 @@ export class SiteController {
       flash.classList.add('is-flashing');
     }
     this.sound.ensureEnabled().then(() => {
+      this.syncAudioUI(this.sound.isEnabled());
       this.sound.playOverdriveChord();
     });
     this.heroScene.triggerWarpJump();
